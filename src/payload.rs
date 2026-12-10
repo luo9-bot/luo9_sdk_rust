@@ -1,4 +1,5 @@
 use serde::Deserialize;
+use serde_json::{Map, Value};
 
 // ── 消息类型 ────────────────────────────────────────────────────
 
@@ -54,6 +55,12 @@ pub struct MessagePayload {
     pub user_id: u64,
     pub group_id: Option<u64>,
     pub message: String,
+    /// 完整原始事件：保留宿主已上报、本 SDK 尚未建模的字段（含 message 数组原文）。
+    #[serde(default)]
+    pub raw_event: Value,
+    /// 其余未知顶层字段：宿主新增字段不必等 SDK 升版就能读到。
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
     // ── 新增字段（向后兼容）──
     #[serde(default)]
     pub time: u64,
@@ -108,6 +115,11 @@ pub struct Status {
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct MetaEventPayload {
+    /// 完整原始事件：保留尚未建模的元事件字段。
+    #[serde(default)]
+    pub raw_event: Value,
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
     pub interval: Option<u64>,
     pub meta_event_type: MetaEventType,
     pub sub_type: SubType,
@@ -215,8 +227,12 @@ pub struct NoticePayload {
     pub flag: Option<String>,
     #[serde(default)]
     pub comment: Option<String>,
+    /// 完整原始事件：保留未知的通知类型与扩展字段。
     #[serde(default)]
-    pub raw_event: serde_json::Value,
+    pub raw_event: Value,
+    /// 其余未知顶层字段：宿主新增的通知字段不必等 SDK 升版就能读到。
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
 }
 
 // ── 请求类型 ────────────────────────────────────────────────────
@@ -245,6 +261,11 @@ pub enum GroupRequestSubType {
 /// 请求载荷
 #[derive(Debug, Clone, Deserialize)]
 pub struct RequestPayload {
+    /// 完整原始事件：保留请求事件的扩展字段。
+    #[serde(default)]
+    pub raw_event: Value,
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
     pub request_type: RequestType,
     #[serde(default)]
     pub user_id: u64,
@@ -354,6 +375,11 @@ pub enum SubType {
 /// 插件用它把自己发出的内容与 message_id 关联起来（撤回等操作的前提）。
 #[derive(Debug, Clone, Deserialize, Default)]
 pub struct SentPayload {
+    /// 完整原始事件：发送回执里宿主新增的字段。
+    #[serde(default)]
+    pub raw_event: Value,
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
     #[serde(default)]
     pub group_id: Option<u64>,
     #[serde(default)]
@@ -482,6 +508,57 @@ impl BusPayload {
 #[cfg(test)]
 mod identity_tests {
     use super::*;
+
+    #[test]
+    fn structured_segments_and_unknown_event_fields_are_preserved() {
+        let payload: MessagePayload = serde_json::from_str(
+            r#"{
+            "message_type": "group",
+            "user_id": 42,
+            "group_id": 7,
+            "message": "[CQ:text,text=hello]",
+            "segments": [
+                {"type": "text", "data": {"text": "hello"}},
+                {"type": "future_napcat_segment", "data": {"opaque": {"x": 1}}}
+            ],
+            "raw_event": {"future_event_field": {"nested": true}},
+            "future_top_level_field": {"keep": true}
+        }"#,
+        )
+        .expect("payload should parse");
+        assert_eq!(payload.segments.len(), 2);
+        assert_eq!(payload.segments[1].kind, "future_napcat_segment");
+        assert_eq!(payload.segments[1].data["opaque"]["x"], 1);
+        assert_eq!(payload.raw_event["future_event_field"]["nested"], true);
+        assert_eq!(payload.extra["future_top_level_field"]["keep"], true);
+    }
+
+    #[test]
+    fn every_payload_keeps_unknown_extension_fields() {
+        let meta: MetaEventPayload = serde_json::from_str(
+            r#"{"meta_event_type":"heartbeat","sub_type":"","self_id":1,"time":2,
+                "raw_event":{"future":1},"future_meta_field":"x"}"#,
+        )
+        .expect("meta event should parse");
+        assert_eq!(meta.raw_event["future"], 1);
+        assert_eq!(meta.extra["future_meta_field"], "x");
+
+        let request: RequestPayload = serde_json::from_str(
+            r#"{"request_type":"friend","user_id":3,"comment":"hi","flag":"f",
+                "raw_event":{"future":2},"future_request_field":true}"#,
+        )
+        .expect("request should parse");
+        assert_eq!(request.raw_event["future"], 2);
+        assert_eq!(request.extra["future_request_field"], true);
+
+        let notice: NoticePayload = serde_json::from_str(
+            r#"{"notice_type":"poke","user_id":4,"raw_event":{"future":3},
+                "future_notice_field":[]}"#,
+        )
+        .expect("notice should parse");
+        assert_eq!(notice.raw_event["future"], 3);
+        assert!(notice.extra["future_notice_field"].is_array());
+    }
 
     #[test]
     fn sender_prefers_group_card_over_nickname() {

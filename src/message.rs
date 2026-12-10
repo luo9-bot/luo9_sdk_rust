@@ -33,6 +33,24 @@ impl MsgBuilder {
         self
     }
 
+    /// 追加任意 OneBot / NapCat 消息段；SDK 没建模的段类型也会编码成 CQ 码交给宿主。
+    pub fn segment(mut self, segment: crate::segment::Segment) -> Self {
+        self.parts.push(segment.to_cq());
+        self
+    }
+
+    /// 用段类型 + JSON 数据追加一个段，适合宿主已支持、SDK 还没提供构造器的段。
+    pub fn raw_segment(
+        self,
+        kind: impl Into<String>,
+        data: serde_json::Map<String, serde_json::Value>,
+    ) -> Self {
+        self.segment(crate::segment::Segment::new(
+            kind,
+            serde_json::Value::Object(data),
+        ))
+    }
+
     pub fn build(self) -> CString {
         let combined = self.parts.join("");
         CString::new(combined).unwrap()
@@ -72,6 +90,20 @@ mod tests {
             message.to_str().unwrap(),
             "[CQ:image,file=https://example.test/a&#44;b?x=1&amp;y=2][CQ:reply,id=-7]"
         );
+    }
+
+    #[test]
+    fn arbitrary_napcat_segments_can_be_appended() {
+        let msg = Msg::txt("hello")
+            .raw_segment(
+                "video",
+                serde_json::Map::from_iter([(
+                    "file".to_string(),
+                    serde_json::Value::String("clip.mp4".into()),
+                )]),
+            )
+            .build();
+        assert_eq!(msg.to_str().unwrap(), "hello[CQ:video,file=clip.mp4]");
     }
 
     #[test]

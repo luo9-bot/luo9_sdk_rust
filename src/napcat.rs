@@ -141,26 +141,6 @@ fn matching_response(raw: &str, req_id: &str, api: &str) -> Option<ApiResponse> 
     (response.req_id == req_id && response.api == api).then_some(response)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn responses_are_correlated_and_preserve_remote_failures() {
-        let raw = r#"{"ApiResponse":{"req_id":"a","api":"get_msg","ok":false,"retcode":1200,"error":"not found"}}"#;
-        assert!(matching_response(raw, "b", "get_msg").is_none());
-        assert!(matching_response(raw, "a", "get_image").is_none());
-        assert!(matches!(
-            matching_response(raw, "a", "get_msg")
-                .unwrap()
-                .into_result(),
-            Err(ApiError::Remote {
-                retcode: Some(1200),
-                ..
-            })
-        ));
-    }
-}
-
 impl ApiClient {
     pub fn get_login_info(&self) -> Result<Value> {
         self.request_data("get_login_info", serde_json::json!({}))
@@ -575,5 +555,26 @@ impl ApiClient {
             "set_msg_emoji_like",
             serde_json::json!({"message_id": message_id, "emoji_id": emoji_id}),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn responses_are_correlated_and_preserve_remote_failures() {
+        let raw = r#"{"ApiResponse":{"req_id":"a","api":"get_msg","ok":false,"retcode":1200,"error":"not found"}}"#;
+        assert!(matching_response(raw, "b", "get_msg").is_none());
+        assert!(matching_response(raw, "a", "get_image").is_none());
+        assert!(matches!(
+            matching_response(raw, "a", "get_msg")
+                .unwrap()
+                .into_result(),
+            Err(ApiError::Remote {
+                retcode: Some(1200),
+                ..
+            })
+        ));
     }
 }
