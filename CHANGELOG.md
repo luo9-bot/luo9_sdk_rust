@@ -1,5 +1,15 @@
 # 更新日志
 
+## [0.8.0-beta.5] - 2026-12-10
+
+### 新增
+- 五类载荷（Message / MetaEvent / Notice / Request / Sent）统一带 `raw_event` 与 `extra`：整份原始事件与宿主新增字段都能读到。
+- `MsgBuilder::segment` / `MsgBuilder::raw_segment`：任意 OneBot/NapCat 段（含 SDK 未建模的段类型）都能发出去，按 CQ 码编码。
+- `docs/napcat-coverage.md`：消息段与事件的覆盖矩阵，以及和真实 NapCat 联调的清单。
+
+### 变更
+- 消息段统一为 `MessagePayload.segments`（强类型 `segment::Segment`）；CQ 原文仍由 `message` 提供，不引入 `message_segments` 平行数组。
+
 ## [0.8.0-beta.2]
 
 ### 新增
