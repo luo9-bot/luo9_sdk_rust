@@ -3,6 +3,7 @@ use std::ffi::CString;
 
 pub mod bus;
 pub mod command;
+pub mod log;
 pub mod message;
 pub mod napcat;
 pub mod pattern;

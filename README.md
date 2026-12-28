@@ -15,6 +15,7 @@
 - **消息总线**：发布/订阅模式的消息系统，支持多订阅者
 - **事件处理**：完整的 OneBot 标准事件解析（消息、通知、元事件）
 - **消息发送**：基于总线的异步消息发送
+- **统一日志**：结构化日志发布到 `luo9_log`，由宿主统一输出与展示
 
 ## 安装
 
@@ -113,6 +114,19 @@ match Bus::topic("luo9_message").wait_pop(sub_id) {
 }
 ```
 
+### 统一日志
+
+```rust
+use luo9_sdk::log;
+
+log::info("my_plugin::worker", "后台任务启动");
+luo9_sdk::log_warn!("配置缺失，使用默认值: {}", "model");
+```
+
+宏以调用点 `module_path!()` 为来源，向 `luo9_log` 发布
+`{"level":"warn","source":"...","message":"..."}`；宿主把它并入与本体相同的日志管线，
+控制台和 WebUI 日志页都能看到。发布失败（如总线未初始化）会静默忽略，不影响插件运行。
+
 ### 事件处理
 
 ```rust
@@ -149,6 +163,7 @@ fn handle_event(json: &str) {
 | `bus` | 消息总线，发布/订阅系统 |
 | `payload` | 事件载荷解析 |
 | `send` | 消息发送 API |
+| `log` | 统一日志接口，发布到 `luo9_log` |
 
 ## 事件类型
 
