@@ -1,5 +1,11 @@
 # 更新日志
 
+## [0.8.0-beta.6] - 2026-12-28
+
+### 新增
+- 统一日志接口：新增 `luo9_sdk::log` 模块（`LogLevel`、`LogRecord`、`log::info` / `warn` / `error` / `debug` / `trace`）与 `log_trace!` / `log_debug!` / `log_info!` / `log_warn!` / `log_error!` 宏。
+- 日志以 `{"level":"...","source":"...","message":"..."}` 发布到 `luo9_log` topic，由宿主并入统一日志管线（控制台、WebUI 日志页与日志文件）；发布失败静默忽略，不影响插件运行。
+
 ## [0.8.0-beta.5] - 2026-12-10
 
 ### 新增
